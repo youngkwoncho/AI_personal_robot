@@ -3,6 +3,8 @@
 import math
 import os
 from pathlib import Path
+import re
+import subprocess
 import time
 import unittest
 
@@ -92,6 +94,13 @@ class TestSimulatedRobot(unittest.TestCase):
         q = self.latest['odom'].pose.pose.orientation
         return 2 * math.atan2(q.z, q.w)
 
+    def real_yaw(self):
+        """Ask Gazebo which way the robot faces, not the robot itself."""
+        output = subprocess.run(
+            ['gz', 'model', '-m', 'personal_robot', '-p'],
+            capture_output=True, text=True, timeout=20, check=True).stdout
+        return float(re.findall(r'(\S+)\]', output)[-1])
+
     def test_1_sensors_match_the_world(self):
         self.assertAlmostEqual(self.distance_at(0), 1.45, delta=0.05)
         self.assertAlmostEqual(self.distance_at(-90), 2.50, delta=0.05)
@@ -126,6 +135,25 @@ class TestSimulatedRobot(unittest.TestCase):
         # The wall that was ahead must now be on the right.
         right = -math.degrees(self.yaw())
         self.assertAlmostEqual(self.distance_at(right), wall, delta=0.06)
+
+    def test_5_odometry_is_right_after_turning(self):
+        # The error adds up, so make two turns before looking.
+        start = self.real_yaw()
+        turned, last = 0.0, self.yaw()
+        end = time.monotonic() + 40
+        while turned < 4 * math.pi:
+            self.assertLess(time.monotonic(), end, 'Timed out: two turns')
+            self.spin_until(
+                lambda: abs(math.remainder(self.yaw() - last, math.tau)) > 0.2,
+                5, 'turn', (0.0, 1.2))
+            turned += math.remainder(self.yaw() - last, math.tau)
+            last = self.yaw()
+        self.spin_until(
+            lambda: abs(self.latest['odom'].twist.twist.angular.z) < 0.01,
+            20, 'stop turning')
+        turned += math.remainder(self.yaw() - last, math.tau)
+        error = math.remainder(self.real_yaw() - start - turned, math.tau)
+        self.assertAlmostEqual(math.degrees(error), 0, delta=5)
 
 
 @launch_testing.post_shutdown_test()

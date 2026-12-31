@@ -2,7 +2,7 @@
 
 집 안을 돌아다니는 바퀴형 개인 로봇입니다. ROS 2 Jazzy와 Python으로 만들고, 부품을 사기 전에 시뮬레이션에서 먼저 개발합니다.
 
-지금은 시뮬레이션 속 집에서 로봇을 키보드로 조종할 수 있습니다. 장애물이 가까워지면 로봇이 스스로 속도를 줄이고 멈춥니다. 전체 계획과 추천 부품은 [설계 문서](docs/design.md)에 있습니다.
+지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아갑니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획과 추천 부품은 [설계 문서](docs/design.md)에 있습니다.
 
 ## 설치
 
@@ -31,6 +31,8 @@ macOS에서는 Gazebo의 서버와 창을 따로 띄워야 합니다. 아래 실
 
 ## 실행
 
+### 시뮬레이션과 키보드 조종
+
 ```bash
 colcon build
 source install/setup.bash
@@ -46,6 +48,35 @@ source install/setup.bash
 ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true -r cmd_vel:=cmd_vel_request
 ```
 
+### 자율 주행
+
+시뮬레이션을 켜 둔 채 다른 터미널에서 실행합니다.
+
+```bash
+source install/setup.bash
+ros2 launch personal_robot_navigation navigation.launch.py rviz:=true
+```
+
+RViz 위쪽의 **2D Goal Pose**를 누르고 지도에서 갈 곳을 클릭한 채 끌면, 로봇이 그 방향을 보고 서도록 찾아갑니다. 지도에 없는 물건은 라이다로 보고 피해 갑니다.
+
+이때 쓰는 지도는 미리 만들어 둔 시뮬레이션 집의 지도입니다. 로봇은 지도를 만들기 시작한 자리에서 출발한다고 가정합니다. 다른 곳에서 켰다면 **2D Pose Estimate**로 현재 위치를 알려 주세요.
+
+### 새 지도 만들기
+
+`slam:=true`를 붙이면 저장된 지도 없이 출발해 돌아다니며 지도를 만듭니다.
+
+```bash
+ros2 launch personal_robot_navigation navigation.launch.py slam:=true rviz:=true
+```
+
+**2D Goal Pose**나 키보드 조종으로 집 전체를 돌게 하세요. 아직 지도에 없는 곳은 목적지로 고를 수 없으니, 문 앞까지 먼저 보내 다음 방을 보게 한 뒤 들어갑니다. 다 돌았으면 끄기 전에 저장합니다.
+
+```bash
+ros2 run nav2_map_server map_saver_cli -f my_home --ros-args -p save_map_timeout:=10.0
+```
+
+저장한 지도는 `map:=$PWD/my_home.yaml`을 붙여 사용합니다.
+
 ## 테스트
 
 ```bash
@@ -53,7 +84,7 @@ colcon test
 colcon test-result --verbose
 ```
 
-`personal_robot_sim` 테스트는 화면 없이 시뮬레이션을 켜고, 로봇이 벽 앞에서 멈추는지 직접 확인합니다.
+`personal_robot_sim`과 `personal_robot_navigation` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. 전체 테스트는 2분쯤 걸립니다.
 
 ## 구조
 
@@ -61,4 +92,5 @@ colcon test-result --verbose
 |---|---|---|
 | `src/personal_robot_description` | 로봇의 크기와 센서 위치 | 치수를 실측값으로 수정 |
 | `src/personal_robot_control` | 충돌을 막는 안전 노드 | 그대로 사용 |
+| `src/personal_robot_navigation` | 지도 작성과 자율 주행 설정 | `use_sim_time:=false`로 실행하고 새 지도 작성 |
 | `src/personal_robot_sim` | Gazebo 월드와 가상 센서 | 하드웨어 드라이버로 교체 |
