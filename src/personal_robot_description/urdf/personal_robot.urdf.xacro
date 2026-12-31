@@ -78,9 +78,10 @@
         <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
         <material name="dark"/>
       </visual>
+      <!-- A ball touches the floor at the centre of the wheel. A cylinder
+           touches it at its edge, which made the odometry 8 % wrong in turns. -->
       <collision>
-        <origin rpy="${pi/2} 0 0"/>
-        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <geometry><sphere radius="${wheel_radius}"/></geometry>
       </collision>
       <inertial>
         <origin rpy="${pi/2} 0 0"/>

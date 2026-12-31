@@ -1,0 +1,22 @@
+# Map making (slam_toolbox). Values not listed here keep their defaults.
+slam_toolbox:
+  ros__parameters:
+    mode: mapping
+    use_lifecycle_manager: true
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_footprint
+    scan_topic: /scan
+    resolution: 0.025              # Fine enough to find a way through 0.5 m gaps
+    max_laser_range: 12.0          # Range of the lidar
+    map_update_interval: 2.0
+    # A home is small, so add a scan more often than the default of 0.5 m.
+    minimum_travel_distance: 0.2
+    minimum_travel_heading: 0.2
+    # Without this only the distance counts, and the position goes wrong while
+    # the robot turns on the spot.
+    check_min_dist_and_heading_precisely: true
+    transform_publish_period: 0.05
+    # Close loops when the robot returns to a place it has seen before.
+    do_loop_closing: true
+    loop_search_maximum_distance: 3.0
