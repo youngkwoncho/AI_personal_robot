@@ -1,0 +1,18 @@
+# ROS 2 Jazzy and Gazebo without touching the system (RoboStack).
+# Create it with: micromamba create -f environment.yml
+name: personal_robot
+channels:
+  - robostack-jazzy
+  - conda-forge
+dependencies:
+  - ros-jazzy-ros-base
+  - ros-jazzy-ros-gz-sim
+  - ros-jazzy-ros-gz-bridge
+  - ros-jazzy-robot-state-publisher
+  - ros-jazzy-xacro
+  - ros-jazzy-rviz2
+  - ros-jazzy-teleop-twist-keyboard
+  - ros-jazzy-launch-testing
+  - ros-jazzy-launch-testing-ros
+  - colcon-common-extensions
+  - pytest

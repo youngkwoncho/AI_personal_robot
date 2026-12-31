@@ -1,0 +1,12 @@
+# Limits of the safety node. Distances in m, speeds in m/s and rad/s, times in s.
+safety:
+  ros__parameters:
+    base_frame: base_footprint
+    robot_radius: 0.15      # Same as chassis_radius in the robot model
+    side_margin: 0.01       # Extra room on both sides of the path
+    stop_distance: 0.15     # Closer than this ahead: stop
+    slow_distance: 0.50     # Closer than this ahead: slow down
+    max_linear_speed: 0.30
+    max_angular_speed: 1.5
+    command_timeout: 0.5    # Stop when no command arrives for this long
+    scan_timeout: 0.5       # Stop when the lidar is silent for this long
