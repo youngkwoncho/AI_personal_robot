@@ -1,0 +1,7 @@
+# Sizes that turn encoder counts into metres. Measure them on the real robot.
+base:
+  ros__parameters:
+    wheel_radius: 0.0325      # m, same as in the robot model
+    wheel_separation: 0.24    # m, same as in the robot model
+    # Encoder pulses per motor turn * gear ratio * 4
+    counts_per_turn: 1496.0   # 11 * 34 * 4

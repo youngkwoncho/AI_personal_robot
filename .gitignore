@@ -7,3 +7,6 @@ log/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Lidar driver, downloaded on the robot (see docs/build.md)
+src/rplidar_ros/

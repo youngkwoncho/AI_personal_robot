@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>personal_robot_base</name>
+  <version>0.1.0</version>
+  <description>Programs that run on the real robot</description>
+  <maintainer email="youngkwoncho@users.noreply.github.com">Youngkwon</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>personal_robot_control</exec_depend>
+  <exec_depend>personal_robot_description</exec_depend>
+  <exec_depend>python3-serial</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rmw_zenoh_cpp</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rplidar_ros</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>xacro</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

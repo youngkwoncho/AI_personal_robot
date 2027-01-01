@@ -9,6 +9,7 @@ dependencies:
   - ros-jazzy-ros-gz-sim
   - ros-jazzy-ros-gz-bridge
   - ros-jazzy-robot-state-publisher
+  - ros-jazzy-rmw-zenoh-cpp
   - ros-jazzy-xacro
   - ros-jazzy-rviz2
   - ros-jazzy-teleop-twist-keyboard
@@ -25,4 +26,5 @@ dependencies:
   - ros-jazzy-launch-testing
   - ros-jazzy-launch-testing-ros
   - colcon-common-extensions
+  - pyserial
   - pytest
