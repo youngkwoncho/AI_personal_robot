@@ -2,7 +2,9 @@
 
 집 안을 돌아다니는 바퀴형 개인 로봇입니다. ROS 2 Jazzy와 Python으로 만들고, 부품을 사기 전에 시뮬레이션에서 먼저 개발합니다.
 
-지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아갑니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획은 [설계 문서](docs/design.md)에, 실제 로봇의 부품과 비용은 [하드웨어 계획](docs/hardware.md)에 있습니다.
+지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아갑니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획은 [설계 문서](docs/design.md)에 있습니다.
+
+실제 로봇을 만들려면 [하드웨어 계획](docs/hardware.md)에서 부품과 비용을, [조립 안내](docs/build.md)에서 조립과 실행 방법을 보세요.
 
 ## 설치
 
@@ -84,7 +86,7 @@ colcon test
 colcon test-result --verbose
 ```
 
-`personal_robot_sim`과 `personal_robot_navigation` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. 전체 테스트는 2분쯤 걸립니다.
+`personal_robot_sim`과 `personal_robot_navigation` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. `personal_robot_base` 테스트는 모터 보드의 제어 코드를 가상 모터에 연결해 확인합니다. 전체 테스트는 2분쯤 걸립니다.
 
 ## 구조
 
@@ -92,5 +94,7 @@ colcon test-result --verbose
 |---|---|---|
 | `src/personal_robot_description` | 로봇의 크기와 센서 위치 | 치수를 실측값으로 수정 |
 | `src/personal_robot_control` | 충돌을 막는 안전 노드 | 그대로 사용 |
-| `src/personal_robot_navigation` | 지도 작성과 자율 주행 설정 | `use_sim_time:=false`로 실행하고 새 지도 작성 |
-| `src/personal_robot_sim` | Gazebo 월드와 가상 센서 | 하드웨어 드라이버로 교체 |
+| `src/personal_robot_navigation` | 지도 작성과 자율 주행 설정 | Mac에서 `brain.launch.py`로 실행 |
+| `src/personal_robot_sim` | Gazebo 월드와 가상 센서 | 쓰지 않음 |
+| `src/personal_robot_base` | 모터 드라이버와 로봇용 실행 파일 | 로봇에서 `robot.launch.py`로 실행 |
+| `firmware/motor_controller` | 모터 보드(ESP32) 프로그램 | 보드에 업로드 |
