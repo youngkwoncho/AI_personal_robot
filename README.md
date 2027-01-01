@@ -2,7 +2,7 @@
 
 집 안을 돌아다니는 바퀴형 개인 로봇입니다. ROS 2 Jazzy와 Python으로 만들고, 부품을 사기 전에 시뮬레이션에서 먼저 개발합니다.
 
-지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아가고, 정해 둔 곳을 돌며 사진을 찍습니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획은 [설계 문서](docs/design.md)에 있습니다.
+지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아가고, 정해 둔 곳을 돌며 사진을 찍습니다. "로봇아, 소파로 가"처럼 말로 시킬 수도 있습니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획은 [설계 문서](docs/design.md)에 있습니다.
 
 실제 로봇을 만들려면 [하드웨어 계획](docs/hardware.md)에서 부품과 비용을, [조립 안내](docs/build.md)에서 조립과 실행 방법을 보세요.
 
@@ -20,6 +20,13 @@ source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths src --ignore-src -y
 ```
 
+[말로 시키기](#말로-시키기)에는 두 가지가 더 필요합니다.
+
+```bash
+sudo apt install libportaudio2
+pip install --break-system-packages sounddevice sherpa-onnx==2.0.4
+```
+
 ### 다른 운영체제
 
 [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html)를 설치한 뒤 저장소 폴더에서 실행합니다.
@@ -28,6 +35,8 @@ rosdep install --from-paths src --ignore-src -y
 micromamba create -f environment.yml
 micromamba activate personal_robot
 ```
+
+환경을 예전에 만들었다면 `create` 대신 `micromamba install -n personal_robot -f environment.yml`로 새로 필요한 것만 추가합니다.
 
 macOS에서는 Gazebo의 서버와 창을 따로 띄워야 합니다. 아래 실행 명령에 `headless:=true`를 붙이고, 다른 터미널에서 `gz sim -g`를 실행하세요.
 
@@ -100,6 +109,40 @@ ros2 run personal_robot_patrol patrol src/personal_robot_patrol/routes/home.yaml
 ros2 run personal_robot_patrol save_place 부엌 my_route.yaml
 ```
 
+### 말로 시키기
+
+말은 이 컴퓨터 안에서만 글로 바꿉니다. 소리는 저장하지도, 인터넷으로 보내지도 않습니다. 처음 한 번만 음성 인식 모델(약 160 MB)을 내려받습니다.
+
+```bash
+ros2 run personal_robot_voice download_models
+```
+
+자율 주행을 켜 둔 채 다른 터미널에서 실행합니다. 갈 수 있는 곳은 순찰 파일에 저장된 장소입니다.
+
+```bash
+source install/setup.bash
+ros2 run personal_robot_voice talk src/personal_robot_patrol/routes/home.yaml
+```
+
+Mac이 터미널의 마이크 사용을 물으면 허용하세요. 대답은 Mac의 목소리로 하고, 다른 컴퓨터에서는 글로만 나옵니다.
+
+| 말 | 로봇이 하는 일 |
+|---|---|
+| "로봇아, 소파로 가" | 소파로 이동 |
+| "로봇아, 소파 들렀다가 식탁 보고 와" | 말한 순서대로 이동 |
+| "로봇아, 순찰해 줘" | 모든 장소를 돌며 사진을 찍고 돌아옴 |
+| "로봇아, 제자리로 돌아와" | 출발한 자리로 이동 |
+| "로봇아, 지금 어디야?" | 가장 가까운 장소를 대답 |
+| "로봇아, 뭐 할 수 있어?" | 아는 장소를 대답 |
+| "멈춰!" | 바로 정지. 이름을 부르지 않아도 됨 |
+| "로봇아" | 멈춰서 8초 동안 다음 말을 기다림 |
+
+- **"멈춰"는 비상 정지가 아닙니다.** 말이 끝나고 1초쯤 뒤에 멈추고, 시끄러우면 못 들을 수 있습니다. 급하면 로봇의 전원 스위치를 끄세요.
+- 이름은 `--name 초코`처럼 바꿉니다. 두 글자 이상의 한글이어야 합니다.
+- 마이크 없이 시험하려면 `--type`을 붙이고 글로 입력합니다.
+- 잘 못 알아들으면 `--show-all`을 붙여 로봇이 어떻게 들었는지 확인합니다.
+- `Ctrl+C`를 누르면 로봇을 세우고 끝냅니다.
+
 ## 테스트
 
 ```bash
@@ -107,7 +150,7 @@ colcon test
 colcon test-result --verbose
 ```
 
-`personal_robot_sim`, `personal_robot_navigation`, `personal_robot_patrol` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. `personal_robot_base` 테스트는 모터 보드의 제어 코드를 가상 모터에 연결해 확인합니다. 전체 테스트는 3분쯤 걸립니다.
+`personal_robot_sim`, `personal_robot_navigation`, `personal_robot_patrol` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. `personal_robot_base` 테스트는 모터 보드의 제어 코드를 가상 모터에 연결해 확인합니다. `personal_robot_voice` 테스트는 음성 인식 모델을 내려받은 컴퓨터에서만 녹음된 말(합성 음성)을 듣습니다. 전체 테스트는 3분쯤 걸립니다.
 
 ## 구조
 
@@ -117,6 +160,7 @@ colcon test-result --verbose
 | `src/personal_robot_control` | 충돌을 막는 안전 노드 | 그대로 사용 |
 | `src/personal_robot_navigation` | 지도 작성과 자율 주행 설정 | Mac에서 `brain.launch.py`로 실행 |
 | `src/personal_robot_patrol` | 순찰과 사진 | Mac에서 그대로 사용 |
+| `src/personal_robot_voice` | 말 알아듣기와 대답 | Mac에서 그대로 사용 |
 | `src/personal_robot_sim` | Gazebo 월드와 가상 센서 | 쓰지 않음 |
 | `src/personal_robot_base` | 모터 드라이버와 로봇용 실행 파일 | 로봇에서 `robot.launch.py`로 실행 |
 | `firmware/motor_controller` | 모터 보드(ESP32) 프로그램 | 보드에 업로드 |

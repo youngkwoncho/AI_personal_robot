@@ -138,6 +138,7 @@ export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 2. Mac에서 [새 지도](../README.md#새-지도-만들기)를 만들어 저장합니다. 그다음부터는 `slam:=true` 대신 `map:=$PWD/my_home.yaml`로 켭니다.
 3. 로봇은 **지도를 만들기 시작한 자리**에서 켜야 합니다. 바닥에 테이프로 자리와 방향을 표시해 두세요. 순찰이 끝나면 이 자리로 돌아옵니다.
 4. [순찰](../README.md#순찰)할 곳을 저장하고 실행합니다.
+5. 같은 파일로 [말로 시키기](../README.md#말로-시키기)를 실행합니다. 마이크는 Mac에 있으므로 Mac 가까이에서 말하세요.
 
 ## 문제가 생기면
 
@@ -148,4 +149,5 @@ export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 | `Safety: no recent lidar data` | 라이다 포트, 전원 |
 | Mac에서 로봇이 안 보임 | 같은 Wi-Fi인지, 두 기기의 시계가 맞는지 |
 | Wi-Fi가 끊긴 뒤 가만히 있음 | 정상입니다. 목적지를 다시 보내세요. 순찰 중이라면 스스로 다시 출발합니다. |
+| 말을 해도 반응이 없음 | 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 터미널이 켜져 있는지. `--show-all`로 들린 말 확인 |
 | `The camera sent no picture` | `camera:=true`를 붙였는지, 파이에 `/dev/video0`이 있는지 |

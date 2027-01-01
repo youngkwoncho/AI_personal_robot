@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>personal_robot_voice</name>
+  <version>0.1.0</version>
+  <description>Understands spoken Korean commands without the internet</description>
+  <maintainer email="youngkwoncho@users.noreply.github.com">Youngkwon</maintainer>
+  <license>MIT</license>
+
+  <!-- Listening also needs sherpa-onnx and sounddevice, see the README. -->
+  <exec_depend>personal_robot_patrol</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
