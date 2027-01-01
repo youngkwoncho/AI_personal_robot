@@ -117,7 +117,7 @@ Mac에서는 자율 주행을 켭니다. `caffeinate`는 실행하는 동안 Mac
 source install/setup.bash && caffeinate -i ros2 launch personal_robot_navigation brain.launch.py robot:=robot.local slam:=true rviz:=true
 ```
 
-Mac의 다른 터미널에서 키보드 조종이나 지도 저장을 하려면 먼저 이것을 실행합니다.
+Mac의 다른 터미널에서 키보드 조종, 지도 저장, 순찰을 하려면 먼저 이것을 실행합니다.
 
 ```bash
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
@@ -132,6 +132,13 @@ export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
 두 값은 `src/personal_robot_base/config/base.yaml`과 `src/personal_robot_description/urdf/personal_robot.urdf.xacro`에 똑같이 적습니다. 다르면 테스트가 알려 줍니다.
 
+## 5단계: 순찰
+
+1. 웹캠을 연결하고, 파이에서 실행하는 `robot.launch.py`에 `camera:=true`를 붙입니다.
+2. Mac에서 [새 지도](../README.md#새-지도-만들기)를 만들어 저장합니다. 그다음부터는 `slam:=true` 대신 `map:=$PWD/my_home.yaml`로 켭니다.
+3. 로봇은 **지도를 만들기 시작한 자리**에서 켜야 합니다. 바닥에 테이프로 자리와 방향을 표시해 두세요. 순찰이 끝나면 이 자리로 돌아옵니다.
+4. [순찰](../README.md#순찰)할 곳을 저장하고 실행합니다.
+
 ## 문제가 생기면
 
 | 증상 | 확인할 것 |
@@ -140,4 +147,5 @@ export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 | `Motors stopped: left wheel did not turn` | 바퀴가 걸렸는지, 엔코더 선과 방향, 모터 전원 스위치 |
 | `Safety: no recent lidar data` | 라이다 포트, 전원 |
 | Mac에서 로봇이 안 보임 | 같은 Wi-Fi인지, 두 기기의 시계가 맞는지 |
-| Wi-Fi가 끊긴 뒤 가만히 있음 | 정상입니다. 목적지를 다시 보내세요. |
+| Wi-Fi가 끊긴 뒤 가만히 있음 | 정상입니다. 목적지를 다시 보내세요. 순찰 중이라면 스스로 다시 출발합니다. |
+| `The camera sent no picture` | `camera:=true`를 붙였는지, 파이에 `/dev/video0`이 있는지 |

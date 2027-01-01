@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>personal_robot_patrol</name>
+  <version>0.1.0</version>
+  <description>Visits places in the home one by one and takes photos</description>
+  <maintainer email="youngkwoncho@users.noreply.github.com">Youngkwon</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>action_msgs</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>personal_robot_navigation</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+
+  <test_depend>launch</test_depend>
+  <test_depend>launch_ros</test_depend>
+  <test_depend>launch_testing</test_depend>
+  <test_depend>launch_testing_ros</test_depend>
+  <test_depend>personal_robot_sim</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

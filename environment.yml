@@ -8,6 +8,8 @@ dependencies:
   - ros-jazzy-ros-base
   - ros-jazzy-ros-gz-sim
   - ros-jazzy-ros-gz-bridge
+  - ros-jazzy-ros-gz-image
+  - ros-jazzy-compressed-image-transport
   - ros-jazzy-robot-state-publisher
   - ros-jazzy-rmw-zenoh-cpp
   - ros-jazzy-xacro

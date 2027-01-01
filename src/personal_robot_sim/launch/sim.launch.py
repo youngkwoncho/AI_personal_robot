@@ -49,6 +49,11 @@ def generate_launch_description():
             parameters=[sim_time, {
                 'config_file': share(
                     'personal_robot_sim', 'config', 'bridge.yaml')}]),
+        # Also offers the picture as JPEG, like the camera of the real robot.
+        Node(
+            package='ros_gz_image', executable='image_bridge',
+            name='camera_bridge', arguments=['/camera/image_raw'],
+            parameters=[sim_time]),
         Node(
             package='robot_state_publisher',
             executable='robot_state_publisher',
