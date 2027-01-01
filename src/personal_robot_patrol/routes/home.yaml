@@ -1,0 +1,8 @@
+# Patrol of the simulated home, in this order. x and y are metres on the map.
+# heading is in degrees: 0 is where the robot looked when the map was started,
+# 90 is to the left of that.
+places:
+- {name: 소파, x: -1.6, y: 0.9, heading: 90}
+- {name: 식탁, x: -0.5, y: -1.5, heading: 180}
+- {name: 옆방, x: 2.3, y: 1.0, heading: -90}
+- {name: 수납장, x: 2.1, y: -1.5, heading: 0}

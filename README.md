@@ -2,7 +2,7 @@
 
 집 안을 돌아다니는 바퀴형 개인 로봇입니다. ROS 2 Jazzy와 Python으로 만들고, 부품을 사기 전에 시뮬레이션에서 먼저 개발합니다.
 
-지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아갑니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획은 [설계 문서](docs/design.md)에 있습니다.
+지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아가고, 정해 둔 곳을 돌며 사진을 찍습니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획은 [설계 문서](docs/design.md)에 있습니다.
 
 실제 로봇을 만들려면 [하드웨어 계획](docs/hardware.md)에서 부품과 비용을, [조립 안내](docs/build.md)에서 조립과 실행 방법을 보세요.
 
@@ -79,6 +79,27 @@ ros2 run nav2_map_server map_saver_cli -f my_home --ros-args -p save_map_timeout
 
 저장한 지도는 `map:=$PWD/my_home.yaml`을 붙여 사용합니다.
 
+### 순찰
+
+자율 주행을 켜 둔 채 다른 터미널에서 실행합니다. 로봇이 정해 둔 곳을 차례로 돌며 사진을 찍고 출발한 자리로 돌아옵니다.
+
+```bash
+source install/setup.bash
+ros2 run personal_robot_patrol patrol src/personal_robot_patrol/routes/home.yaml
+```
+
+사진과 결과표(`report.md`)는 이 컴퓨터의 `~/patrols` 폴더에 저장됩니다. 다른 곳에 두려면 `--output 폴더`를 붙입니다.
+
+- 갈 수 없는 곳은 건너뜁니다. 길이 막혔는지 확인하느라 1분쯤 걸립니다.
+- 로봇과 연결이 끊기면 기다렸다가, 다시 연결되면 이어서 돕니다.
+- `Ctrl+C`를 누르거나 RViz에서 다른 목적지를 보내면 순찰을 끝냅니다.
+
+순찰할 곳은 로봇을 그 자리로 보낸 뒤 이름을 붙여 저장합니다. 로봇이 보고 있는 방향도 함께 저장되고, 사진은 그 방향으로 찍힙니다. 파일이 없으면 새로 만듭니다.
+
+```bash
+ros2 run personal_robot_patrol save_place 부엌 my_route.yaml
+```
+
 ## 테스트
 
 ```bash
@@ -86,7 +107,7 @@ colcon test
 colcon test-result --verbose
 ```
 
-`personal_robot_sim`과 `personal_robot_navigation` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. `personal_robot_base` 테스트는 모터 보드의 제어 코드를 가상 모터에 연결해 확인합니다. 전체 테스트는 2분쯤 걸립니다.
+`personal_robot_sim`, `personal_robot_navigation`, `personal_robot_patrol` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. `personal_robot_base` 테스트는 모터 보드의 제어 코드를 가상 모터에 연결해 확인합니다. 전체 테스트는 3분쯤 걸립니다.
 
 ## 구조
 
@@ -95,6 +116,7 @@ colcon test-result --verbose
 | `src/personal_robot_description` | 로봇의 크기와 센서 위치 | 치수를 실측값으로 수정 |
 | `src/personal_robot_control` | 충돌을 막는 안전 노드 | 그대로 사용 |
 | `src/personal_robot_navigation` | 지도 작성과 자율 주행 설정 | Mac에서 `brain.launch.py`로 실행 |
+| `src/personal_robot_patrol` | 순찰과 사진 | Mac에서 그대로 사용 |
 | `src/personal_robot_sim` | Gazebo 월드와 가상 센서 | 쓰지 않음 |
 | `src/personal_robot_base` | 모터 드라이버와 로봇용 실행 파일 | 로봇에서 `robot.launch.py`로 실행 |
 | `firmware/motor_controller` | 모터 보드(ESP32) 프로그램 | 보드에 업로드 |

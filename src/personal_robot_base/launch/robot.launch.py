@@ -1,7 +1,12 @@
-"""Start everything that runs on the robot itself: motors, lidar and safety."""
+"""
+Start everything that runs on the robot itself: motors, lidar and safety.
+
+With camera:=true the webcam as well.
+"""
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable
+from launch.conditions import IfCondition
 from launch.substitutions import (
     Command, LaunchConfiguration, PathJoinSubstitution)
 from launch_ros.actions import Node
@@ -26,6 +31,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'lidar_port', default_value='/dev/ttyUSB1',
             description='Where the lidar is connected'),
+        DeclareLaunchArgument(
+            'camera', default_value='false', description='Start the webcam'),
 
         # Zenoh carries the messages between the robot and the computer.
         SetEnvironmentVariable('RMW_IMPLEMENTATION', 'rmw_zenoh_cpp'),
@@ -52,6 +59,16 @@ def generate_launch_description():
                 'scan_mode': 'Standard',
                 'frame_id': 'lidar_link',
                 'angle_compensate': True}]),
+        # Sends pictures only while somebody asks for them, also as JPEG.
+        Node(
+            package='v4l2_camera', executable='v4l2_camera_node',
+            name='camera', namespace='camera', output='screen',
+            respawn=True, respawn_delay=5.0,
+            parameters=[{
+                'video_device': '/dev/video0',
+                'image_size': [640, 480],
+                'camera_frame_id': 'camera_optical_frame'}],
+            condition=IfCondition(LaunchConfiguration('camera'))),
         # Stays on the robot, so that it works without Wi-Fi too.
         Node(
             package='personal_robot_control', executable='safety_node',
