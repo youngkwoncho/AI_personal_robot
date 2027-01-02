@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import threading
 
 from personal_robot_voice.sounds import ends_open, towards
 
@@ -17,6 +18,10 @@ INTERRUPTED = '가던 길이 취소됐어요.'
 NO_CONTACT = '로봇과 연결이 안 돼요.'
 NO_NAVIGATION = '자율 주행이 꺼져 있어요.'
 NO_POSITION = '제가 어디쯤인지 모르겠어요.'
+LOOKING = '사진을 볼게요.'
+STILL_LOOKING = '아직 사진을 보고 있어요.'
+CANNOT_SEE = '아직 사진을 볼 수 없어요. 이유는 화면에 적었어요.'
+ON_SCREEN = '답은 화면에 적었어요.'
 
 
 def going(names):
@@ -59,6 +64,7 @@ class Mouth:
     def __init__(self):
         self.command = None
         self.speaking = None
+        self.lock = threading.Lock()
         program = shutil.which('say')
         if program:
             voices = subprocess.run(
@@ -68,8 +74,9 @@ class Mouth:
 
     def say(self, text):
         """Say something. Cuts off an answer that is still being spoken."""
-        print(f'로봇: {text}', flush=True)
-        if self.command:
-            if self.speaking and self.speaking.poll() is None:
-                self.speaking.terminate()
-            self.speaking = subprocess.Popen([*self.command, text])
+        with self.lock:
+            print(f'로봇: {text}', flush=True)
+            if self.command:
+                if self.speaking and self.speaking.poll() is None:
+                    self.speaking.terminate()
+                self.speaking = subprocess.Popen([*self.command, text])

@@ -11,12 +11,15 @@ import time
 from personal_robot_patrol.patrol import (
     new_folder, Patrol, PatrolStopped, PHOTOS)
 from personal_robot_patrol.route import HOME, load_route
+from personal_robot_vision.answers import answer
+from personal_robot_vision.eyes import CannotSee, Eyes
+from personal_robot_vision.photos import latest_photos
 from personal_robot_voice import speaking
 from personal_robot_voice.listening import Ears, microphone
 from personal_robot_voice.sounds import calling, sounds
 from personal_robot_voice.understanding import (
-    Conversation, Go, GoHome, Help, Listening, StartPatrol, Stop, Unclear,
-    Where)
+    Conversation, Go, GoHome, Help, Listening, Look, StartPatrol, Stop,
+    Unclear, Where)
 import rclpy
 from rclpy.signals import SignalHandlerOptions
 from rclpy.time import Time
@@ -32,11 +35,13 @@ class Assistant:
     that calls work(), so that the robot can be stopped at any time.
     """
 
-    def __init__(self, patrol, places, say, find_robot, photos=PHOTOS):
+    def __init__(self, patrol, places, say, find_robot, look, photos=PHOTOS):
         self.patrol = patrol
         self.places = {place.name: place for place in places}
         self.say = say
         self.find_robot = find_robot
+        self.look = look
+        self.looking = None
         self.photos = photos
         self.lock = threading.Lock()
         self.next_task = None
@@ -61,6 +66,8 @@ class Assistant:
             self.say(self.describe_position())
         elif isinstance(command, Help):
             self.say(speaking.abilities(list(self.places)))
+        elif isinstance(command, Look):
+            self.start_looking(command)
         elif isinstance(command, Go):
             self.start(lambda: self.go(command.names))
         elif isinstance(command, GoHome):
@@ -73,6 +80,26 @@ class Assistant:
         with self.lock:
             self.next_task = task
             self.patrol.stop_requested = True
+
+    def is_looking(self):
+        """Return whether an answer about the photos is still to come."""
+        return self.looking is not None and self.looking.is_alive()
+
+    def start_looking(self, command):
+        """Answer later, because "stop" must be heard in the meantime."""
+        if self.is_looking():
+            self.say(speaking.STILL_LOOKING)
+            return
+        self.say(speaking.LOOKING)
+        self.looking = threading.Thread(
+            target=self.look_and_say, args=(command,), daemon=True)
+        self.looking.start()
+
+    def look_and_say(self, command):
+        """Answer a question, unless the program ends before."""
+        text = self.look(command)
+        if text:
+            self.say(text)
 
     def work(self):
         """Do the next task. Returns at once if there is none."""
@@ -168,6 +195,27 @@ class Listener(threading.Thread):
             self.obey(Stop(called=False))
 
 
+def photo_reader(eyes, folder, places, would_obey):
+    """Return a function that answers questions with the newest photos."""
+    def look(question):
+        try:
+            text = answer(eyes, question.question,
+                          latest_photos(folder, places), time.time(),
+                          question.names)
+        except CannotSee as error:
+            if eyes.closed:
+                return None
+            print(error, flush=True)
+            return speaking.CANNOT_SEE
+        if would_obey(text):
+            # The robot would hear itself and obey.
+            print(f'답: {text}', flush=True)
+            return speaking.ON_SCREEN
+        return text
+
+    return look
+
+
 def robot_finder(node):
     """Return a function that gives the x and y of the robot on the map."""
     buffer = Buffer()
@@ -210,11 +258,21 @@ def main():
     # then the robot could not be told to stop any more.
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     patrol = Patrol()
-    assistant = Assistant(patrol, places, speaking.Mouth().say,
-                          robot_finder(patrol), arguments.output)
+    names = [place.name for place in places]
+    conversation = Conversation(arguments.name, names)
+    mouth = speaking.Mouth()
+    eyes = Eyes()
+
+    def say(text):
+        conversation.robot_speaks(text, time.monotonic())
+        mouth.say(text)
+
+    assistant = Assistant(
+        patrol, places, say, robot_finder(patrol),
+        photo_reader(eyes, arguments.output, names, conversation.would_obey),
+        arguments.output)
     listener = Listener(
-        sentences, Conversation(arguments.name, assistant.places),
-        assistant.obey, arguments.show_all)
+        sentences, conversation, assistant.obey, arguments.show_all)
     running = True
 
     def stop(signum, frame):
@@ -227,9 +285,11 @@ def main():
     print(f'"{calling(arguments.name)}"라고 부르고 말하세요. '
           '끝내려면 Ctrl+C를 누르세요.', flush=True)
     listener.start()
-    while running and (listener.is_alive() or assistant.next_task):
+    while running and (listener.is_alive() or assistant.next_task
+                       or assistant.is_looking()):
         rclpy.spin_once(patrol, timeout_sec=0.1)
         assistant.work()
+    eyes.close()
     patrol.destroy_node()
     rclpy.shutdown()
     if listener.error:

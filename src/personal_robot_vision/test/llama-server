@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Stands in for the real program: answers without looking at the photo."""
+
+import argparse
+import base64
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+import sys
+
+parser = argparse.ArgumentParser()
+for name in ('--model', '--mmproj', '--host', '--api-key'):
+    parser.add_argument(name, required=True)
+parser.add_argument('--port', type=int, required=True)
+parser.add_argument('--offline', action='store_true', required=True)
+arguments, _ = parser.parse_known_args()
+with open(arguments.model) as file:
+    if file.read() == 'broken':
+        sys.exit('cannot load the model')
+
+
+class Handler(BaseHTTPRequestHandler):
+    def answer(self, status, content):
+        self.send_response(status)
+        self.end_headers()
+        self.wfile.write(json.dumps(content).encode())
+
+    def do_GET(self):
+        self.answer(200, {'status': 'ok'})
+
+    def do_POST(self):
+        if self.headers['Authorization'] != f'Bearer {arguments.api_key}':
+            return self.answer(401, {})
+        request = json.loads(
+            self.rfile.read(int(self.headers['Content-Length'])))
+        photo, text = request['messages'][-1]['content']
+        kind, data = photo['image_url']['url'].split(',')
+        seen = base64.b64decode(data).decode()
+        self.answer(200, {'choices': [{'message': {
+            'content': f'{kind}\n {seen}: {text["text"]}'}}]})
+
+    def log_message(self, *_):
+        pass
+
+
+HTTPServer((arguments.host, arguments.port), Handler).serve_forever()
