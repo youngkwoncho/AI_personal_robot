@@ -12,7 +12,8 @@ from personal_robot_patrol.patrol import Patrol
 from personal_robot_patrol.route import HOME, Place
 import pytest
 import rclpy
-from rclpy.action import ActionClient, ActionServer, CancelResponse
+from rclpy.action import (
+    ActionClient, ActionServer, CancelResponse, GoalResponse)
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from sensor_msgs.msg import CompressedImage
@@ -25,15 +26,17 @@ PICTURE = b'\xff\xd8 picture'
 class World:
     """Does to each goal what the test planned for it."""
 
-    def __init__(self, plan, camera=True):
+    def __init__(self, plan, camera=True, thinking_time=0.0):
         self.plan = list(plan)
+        self.thinking_time = thinking_time
+        self.asked = threading.Event()
         self.goals = []
         self.cancelled = threading.Event()
         self.silent_until = 0.0
         self.node = rclpy.create_node('world')
         self.server = ActionServer(
             self.node, NavigateToPose, 'navigate_to_pose', self.drive,
-            cancel_callback=self.on_cancel,
+            goal_callback=self.on_goal, cancel_callback=self.on_cancel,
             callback_group=ReentrantCallbackGroup())
         self.odom = self.node.create_publisher(Odometry, 'odom', 10)
         self.node.create_timer(0.05, self.send_odom)
@@ -49,6 +52,11 @@ class World:
     def send_odom(self):
         if time.monotonic() >= self.silent_until:
             self.odom.publish(Odometry())
+
+    def on_goal(self, goal):
+        self.asked.set()
+        time.sleep(self.thinking_time)
+        return GoalResponse.ACCEPT
 
     def on_cancel(self, goal):
         self.cancelled.set()
@@ -90,11 +98,22 @@ def start(monkeypatch, tmp_path):
 
     def make(*plan, **options):
         worlds.append(World(plan, **options))
-        return worlds[0], Patrol(tmp_path)
+        return worlds[0], Round(tmp_path)
 
     yield make
     worlds[0].executor.shutdown()
     rclpy.shutdown()
+
+
+class Round(Patrol):
+    """A patrol that remembers its folder."""
+
+    def __init__(self, folder):
+        super().__init__()
+        self.folder = folder
+
+    def run(self, places):
+        return super().run(places, self.folder)
 
 
 def spots(*places):
@@ -158,6 +177,27 @@ def test_stops_the_robot_when_stopped(start):
     assert world.cancelled.is_set()
     assert world.goals == spots(KITCHEN)
     assert '중간에 멈췄습니다' in report(patrol)
+
+
+def test_stops_before_navigation_has_answered(start):
+    world, patrol = start('endless', thinking_time=1.0)
+    world.node.create_timer(0.02, lambda: world.asked.is_set() and setattr(
+        patrol, 'stop_requested', True))
+    assert not patrol.run([KITCHEN, HALL])
+    assert world.cancelled.wait(1)
+    assert world.goals == spots(KITCHEN)
+
+
+def test_can_stop_what_somebody_else_started(start):
+    world, patrol = start('endless')
+    client = ActionClient(world.node, NavigateToPose, 'navigate_to_pose')
+    assert client.wait_for_server(5)
+    client.send_goal_async(NavigateToPose.Goal())
+    assert patrol.wait_until(lambda: patrol.active_goals, timeout=5)
+    patrol.cancel()
+    assert not world.cancelled.is_set()
+    patrol.cancel_all()
+    assert world.cancelled.is_set()
 
 
 def test_leaves_the_robot_to_someone_with_another_goal(start):

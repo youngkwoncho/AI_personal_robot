@@ -30,3 +30,7 @@ dependencies:
   - colcon-common-extensions
   - pyserial
   - pytest
+  - python-sounddevice
+  - pip
+  - pip:
+      - sherpa-onnx==2.0.4

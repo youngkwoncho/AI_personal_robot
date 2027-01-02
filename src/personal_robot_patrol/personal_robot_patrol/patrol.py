@@ -10,6 +10,7 @@ import sys
 import time
 
 from action_msgs.msg import GoalStatus, GoalStatusArray
+from action_msgs.srv import CancelGoal
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import Odometry
 from personal_robot_patrol.route import HOME, load_route
@@ -31,6 +32,9 @@ TRIES = 2               # Per place, lost contact not counted
 RETRY_PAUSE = 5.0       # Someone in the way may have left by then
 PHOTO_DELAY = 0.5       # Let the robot and the picture settle
 PHOTO_TIMEOUT = 5.0
+ANSWER_TIMEOUT = 5.0    # For navigation to answer a request
+
+PHOTOS = Path.home() / 'patrols'
 
 
 class PatrolStopped(Exception):
@@ -40,16 +44,18 @@ class PatrolStopped(Exception):
 class Patrol(Node):
     """Sends the robot from place to place through Nav2."""
 
-    def __init__(self, folder):
+    def __init__(self):
         super().__init__('patrol')
-        self.folder = folder
         self.stop_requested = False
+        self.request = None
         self.goal = None
         self.active_goals = set()
         self.last_contact = -math.inf
         self.contact_since = math.inf
         self.navigation = ActionClient(
             self, NavigateToPose, 'navigate_to_pose')
+        self.canceller = self.create_client(
+            CancelGoal, 'navigate_to_pose/_action/cancel_goal')
         self.create_subscription(
             Odometry, 'odom', self.on_odom, qos_profile_sensor_data)
         self.create_subscription(
@@ -109,10 +115,10 @@ class Patrol(Node):
         end = time.monotonic() + START_TIMEOUT
         while time.monotonic() < end:
             if self.wait_until(self.navigation.server_is_ready, timeout=1.0):
-                answer = self.navigation.send_goal_async(goal)
-                if self.wait_until(answer.done, timeout=5.0) \
-                        and answer.result().accepted:
-                    self.goal = answer.result()
+                self.request = self.navigation.send_goal_async(goal)
+                if self.wait_until(self.request.done, ANSWER_TIMEOUT) \
+                        and self.request.result().accepted:
+                    self.goal, self.request = self.request.result(), None
                     return
             self.wait_until(lambda: False, timeout=1.0)
         raise PatrolStopped('navigation is not running')
@@ -160,12 +166,36 @@ class Patrol(Node):
 
     def cancel(self):
         """Stop driving."""
+        request, self.request = self.request, None
+        if request is not None:
+            # Stopped before navigation answered. It may still say yes.
+            rclpy.spin_until_future_complete(
+                self, request, timeout_sec=ANSWER_TIMEOUT)
+            if request.done() and request.result().accepted:
+                self.goal = request.result()
         goal, self.goal = self.goal, None
         if goal is not None:
             rclpy.spin_until_future_complete(
-                self, goal.cancel_goal_async(), timeout_sec=3.0)
+                self, goal.cancel_goal_async(), timeout_sec=ANSWER_TIMEOUT)
 
-    def take_photo(self, number, place):
+    def cancel_all(self):
+        """Stop driving, no matter who sent the robot."""
+        self.cancel()
+        if self.canceller.service_is_ready():
+            # A request without a goal means all goals.
+            rclpy.spin_until_future_complete(
+                self, self.canceller.call_async(CancelGoal.Request()),
+                timeout_sec=ANSWER_TIMEOUT)
+
+    def go(self, place):
+        """Like visit, but leaves the robot standing when it is stopped."""
+        try:
+            return self.visit(place)
+        except PatrolStopped:
+            self.cancel()
+            raise
+
+    def take_photo(self, folder, number, place):
         """Save what the camera sees. Returns the file, or None."""
         photos = []
         start = time.monotonic()
@@ -185,28 +215,31 @@ class Patrol(Node):
             return None
         ending = 'png' if 'png' in photos[0].format else 'jpg'
         name = re.sub(r'[^\w-]+', '_', place.name)
-        file = self.folder / f'{number}_{name}.{ending}'
+        file = folder / f'{number}_{name}.{ending}'
         file.write_bytes(photos[0].data)
         return file
 
-    def run(self, places):
-        """Do the whole round. Returns whether the robot came home."""
-        report = Report(self.folder)
+    def run(self, places, folder):
+        """
+        Do the whole round.
+
+        Returns whether the robot came home, or None if it ended early.
+        """
+        report = Report(folder)
         try:
             for number, place in enumerate(places, start=1):
-                if self.visit(place):
-                    photo = self.take_photo(number, place)
+                if self.go(place):
+                    photo = self.take_photo(folder, number, place)
                     report.add(place, '도착', photo)
                 else:
                     report.add(place, '가지 못해 건너뜀')
-            home = self.visit(HOME)
+            home = self.go(HOME)
             report.add(HOME, '돌아옴' if home else '돌아오지 못함')
             return home
         except PatrolStopped as reason:
-            self.cancel()
             self.get_logger().warning(f'Patrol ended early: {reason}')
             report.end_early()
-            return False
+            return None
 
 
 class Report:
@@ -235,32 +268,38 @@ class Report:
         self.write('\n순찰을 중간에 멈췄습니다.\n')
 
 
+def new_folder(output):
+    """Return a new folder for the photos and the report of one patrol."""
+    folder = output / f'{datetime.now():%Y-%m-%d_%H%M%S}'
+    folder.mkdir(parents=True)
+    return folder
+
+
 def main():
     """Read the arguments and do one patrol."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('route', help='route file, see save_place')
     parser.add_argument(
-        '--output', type=Path, default=Path.home() / 'patrols',
+        '--output', type=Path, default=PHOTOS,
         help='where to keep the photos and reports (default: ~/patrols)')
     arguments = parser.parse_args(remove_ros_args(sys.argv)[1:])
     try:
         places = load_route(arguments.route)
-        folder = arguments.output / f'{datetime.now():%Y-%m-%d_%H%M%S}'
-        folder.mkdir(parents=True)
+        folder = new_folder(arguments.output)
     except (OSError, ValueError) as error:
         sys.exit(str(error))
 
     # By default rclpy closes the connection as soon as a signal arrives, and
     # then the robot could not be told to stop any more.
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-    patrol = Patrol(folder)
+    patrol = Patrol()
 
     def stop(signum, frame):
         patrol.stop_requested = True
 
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
-    home = patrol.run(places)
+    home = patrol.run(places, folder)
     print(f'Report: {folder / "report.md"}')
     patrol.destroy_node()
     rclpy.shutdown()
