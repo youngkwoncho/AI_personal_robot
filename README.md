@@ -2,7 +2,7 @@
 
 집 안을 돌아다니는 바퀴형 개인 로봇입니다. ROS 2 Jazzy와 Python으로 만들고, 부품을 사기 전에 시뮬레이션에서 먼저 개발합니다.
 
-지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아가고, 정해 둔 곳을 돌며 사진을 찍습니다. "로봇아, 소파로 가"처럼 말로 시킬 수도 있습니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획은 [설계 문서](docs/design.md)에 있습니다.
+지금은 시뮬레이션 속 집에서 로봇이 스스로 지도를 만들고, 지도에서 고른 곳까지 찾아가고, 정해 둔 곳을 돌며 사진을 찍습니다. "로봇아, 소파로 가"처럼 말로 시키고, "부엌에 불 켜져 있어?"처럼 찍어 온 사진에 대해 물을 수도 있습니다. 키보드로 직접 조종할 수도 있습니다. 어느 쪽이든 장애물이 가까워지면 로봇이 속도를 줄이고 멈춥니다. 전체 계획은 [설계 문서](docs/design.md)에 있습니다.
 
 실제 로봇을 만들려면 [하드웨어 계획](docs/hardware.md)에서 부품과 비용을, [조립 안내](docs/build.md)에서 조립과 실행 방법을 보세요.
 
@@ -26,6 +26,8 @@ rosdep install --from-paths src --ignore-src -y
 sudo apt install libportaudio2
 pip install --break-system-packages sounddevice sherpa-onnx==2.0.4
 ```
+
+[사진에 대해 묻기](#사진에-대해-묻기)에는 `llama-server`가 필요합니다. [llama.cpp b9923](https://github.com/ggml-org/llama.cpp/releases/tag/b9923)에서 `ubuntu-x64` 파일을 받아 풀고, 그 폴더를 `PATH`에 넣으세요.
 
 ### 다른 운영체제
 
@@ -143,6 +145,32 @@ Mac이 터미널의 마이크 사용을 물으면 허용하세요. 대답은 Mac
 - 잘 못 알아들으면 `--show-all`을 붙여 로봇이 어떻게 들었는지 확인합니다.
 - `Ctrl+C`를 누르면 로봇을 세우고 끝냅니다.
 
+### 사진에 대해 묻기
+
+순찰하며 찍은 사진을 보고 질문에 답합니다. 사진도 질문도 이 컴퓨터 밖으로 나가지 않습니다. 처음 한 번만 모델(약 3.4 GB)을 내려받습니다.
+
+```bash
+ros2 run personal_robot_vision download_model
+```
+
+그다음부터는 [말로 시키기](#말로-시키기)에서 바로 물어볼 수 있습니다.
+
+| 말 | 로봇이 하는 일 |
+|---|---|
+| "로봇아, 옆방에 불 켜져 있어?" | 옆방에서 찍은 최신 사진을 보고 대답 |
+| "로봇아, 빨간 컵 어디 있어?" | 모든 장소의 최신 사진에서 찾아 장소를 대답 |
+| "로봇아, 식탁에 뭐가 있어?" | 식탁에서 찍은 최신 사진에서 가장 뚜렷한 것 세 가지를 대답 |
+
+글로 물어볼 수도 있습니다. 이때는 로봇이 켜져 있지 않아도 됩니다.
+
+```bash
+ros2 run personal_robot_vision ask "옆방에 불 켜져 있어?"
+```
+
+- **지금 모습이 아니라 마지막 순찰 때의 모습입니다.** 그래서 "10분 전 옆방 사진이에요"처럼 언제 찍었는지 함께 말합니다.
+- **틀릴 수 있습니다.** 작거나 멀리 있는 물건은 놓치고, "뭐가 있어?"에는 틀린 물건을 섞어 말할 때가 있습니다([시험 결과](docs/design.md#사진-이해)). 가스, 문단속, 다리미처럼 중요한 것은 직접 확인하세요.
+- 모델은 첫 질문을 받을 때 켜지고 메모리를 약 4 GB 씁니다. 메모리가 8 GB인 Mac에서는 다른 프로그램을 닫는 것이 좋습니다.
+
 ## 테스트
 
 ```bash
@@ -150,7 +178,7 @@ colcon test
 colcon test-result --verbose
 ```
 
-`personal_robot_sim`, `personal_robot_navigation`, `personal_robot_patrol` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. `personal_robot_base` 테스트는 모터 보드의 제어 코드를 가상 모터에 연결해 확인합니다. `personal_robot_voice` 테스트는 음성 인식 모델을 내려받은 컴퓨터에서만 녹음된 말(합성 음성)을 듣습니다. 전체 테스트는 3분쯤 걸립니다.
+`personal_robot_sim`, `personal_robot_navigation`, `personal_robot_patrol` 테스트는 화면 없이 시뮬레이션을 켜고 로봇을 실제로 움직입니다. 벽 앞에서 멈추는지, 지도에 없는 상자를 피해 다른 방까지 가는지 확인합니다. `personal_robot_base` 테스트는 모터 보드의 제어 코드를 가상 모터에 연결해 확인합니다. `personal_robot_voice` 테스트는 음성 인식 모델을 내려받은 컴퓨터에서만 녹음된 말(합성 음성)을 듣습니다. `personal_robot_vision` 테스트는 모델 대신 가짜 프로그램을 씁니다. 전체 테스트는 3분쯤 걸립니다.
 
 ## 구조
 
@@ -161,6 +189,7 @@ colcon test-result --verbose
 | `src/personal_robot_navigation` | 지도 작성과 자율 주행 설정 | Mac에서 `brain.launch.py`로 실행 |
 | `src/personal_robot_patrol` | 순찰과 사진 | Mac에서 그대로 사용 |
 | `src/personal_robot_voice` | 말 알아듣기와 대답 | Mac에서 그대로 사용 |
+| `src/personal_robot_vision` | 순찰 사진을 보고 질문에 답하기 | Mac에서 그대로 사용 |
 | `src/personal_robot_sim` | Gazebo 월드와 가상 센서 | 쓰지 않음 |
 | `src/personal_robot_base` | 모터 드라이버와 로봇용 실행 파일 | 로봇에서 `robot.launch.py`로 실행 |
 | `firmware/motor_controller` | 모터 보드(ESP32) 프로그램 | 보드에 업로드 |

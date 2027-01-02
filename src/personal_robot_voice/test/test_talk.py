@@ -3,11 +3,12 @@ import time
 
 from personal_robot_patrol.patrol import PatrolStopped
 from personal_robot_patrol.route import HOME, Place
+from personal_robot_vision.eyes import CannotSee
 from personal_robot_voice import speaking
-from personal_robot_voice.talk import Assistant, Listener
+from personal_robot_voice.talk import Assistant, Listener, photo_reader
 from personal_robot_voice.understanding import (
-    Conversation, Go, GoHome, Help, Listening, StartPatrol, Stop, Unclear,
-    Where)
+    Conversation, Go, GoHome, Help, Listening, Look, StartPatrol, Stop,
+    Unclear, Where)
 import pytest
 
 KITCHEN = Place('부엌', 1.0, 2.0)
@@ -70,7 +71,8 @@ def answers():
 @pytest.fixture
 def assistant(patrol, answers, tmp_path):
     return Assistant(patrol, [KITCHEN, HALL], answers.append,
-                     lambda: (1.1, 2.1), tmp_path)
+                     lambda: (1.1, 2.1), lambda command: 'nothing',
+                     tmp_path)
 
 
 def test_drives_to_places_in_order(assistant, patrol, answers):
@@ -179,6 +181,52 @@ def test_answers_while_standing(assistant, answers):
     assistant.find_robot = lambda: None
     assistant.obey(Where())
     assert answers[-1] == speaking.NO_POSITION
+
+
+def test_can_be_stopped_while_it_looks_at_photos(assistant, patrol, answers):
+    done = threading.Event()
+    question = Look('불 켜져 있어', ('부엌',))
+
+    def look(command):
+        assert command == question
+        assert done.wait(5)
+        return '네, 켜져 있어요.'
+
+    assistant.look = look
+    patrol.active_goals.add(b'from RViz')
+    assistant.obey(question)
+    assistant.obey(question)
+    assistant.obey(Stop())
+    assert answers == [
+        speaking.LOOKING, speaking.STILL_LOOKING, speaking.STOPPING]
+    assert assistant.is_looking()
+    done.set()
+    assistant.looking.join(5)
+    assert answers[-1] == '네, 켜져 있어요.'
+    assert not assistant.is_looking()
+
+
+@pytest.mark.parametrize('seen, said', [
+    ('네, 켜져 있어요.', '방금 전 부엌 사진이에요. 네, 켜져 있어요.'),
+    ('자동차가 멈춰 있어요.', speaking.ON_SCREEN),
+    (CannotSee('no model'), speaking.CANNOT_SEE)])
+def test_says_only_what_it_will_not_obey_itself(
+        tmp_path, capsys, seen, said):
+    class Eyes:
+        closed = False
+
+        def ask(self, file, request):
+            if isinstance(seen, Exception):
+                raise seen
+            return seen
+
+    (tmp_path / 'patrol').mkdir()
+    (tmp_path / 'patrol' / '1_부엌.jpg').write_text('photo')
+    look = photo_reader(Eyes(), tmp_path, ['부엌', '현관'],
+                        Conversation('로봇', ['부엌', '현관']).would_obey)
+    assert look(Look('불 켜져 있어', ('부엌',))) == said
+    if said != '방금 전 부엌 사진이에요. 네, 켜져 있어요.':
+        assert str(seen) in capsys.readouterr().out
 
 
 def test_listener_reports_a_broken_microphone():

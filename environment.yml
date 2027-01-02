@@ -31,6 +31,9 @@ dependencies:
   - pyserial
   - pytest
   - python-sounddevice
+  # Runs the vision model. The package forgets to say that it needs OpenSSL 3.
+  - llama.cpp=9923
+  - openssl=3
   - pip
   - pip:
       - sherpa-onnx==2.0.4

@@ -1,8 +1,8 @@
 from personal_robot_voice import speaking
 from personal_robot_voice.sounds import calling, find, sounds, towards
 from personal_robot_voice.understanding import (
-    Conversation, FOLLOW_UP_TIME, Go, GoHome, Help, Listening, StartPatrol,
-    Stop, Unclear, Where)
+    Conversation, FOLLOW_UP_TIME, Go, GoHome, Help, Listening, Look,
+    StartPatrol, Stop, Unclear, Where)
 import pytest
 
 PLACES = ['부엌', '옆방', '수납장', '소파', '식탁', '현관', '안방', '거실']
@@ -66,8 +66,43 @@ def test_understands_commands(conversation, command, texts):
         conversation.hear('다른 말', now=0.0)  # End a follow-up
 
 
+# What the speech recognizer wrote for questions in four voices.
+@pytest.mark.parametrize('names, texts', [
+    (('부엌',), ['부엌에 불켜져 있어', '부엌게 불켜져 있어']),
+    (('소파',), ['소파에 뭐가 있어', '소파에 가방 있어', '소파 보여 줘']),
+    (('수납장',), ['수납장 문 열려있 있어', '수납장 열려있 있어']),
+    (('현관',), ['현관의 신발 몇 결레 있어']),
+    (('식탁',), ['식탁 위에 뭐어요', '식탁 정리됐어']),
+    (('안방',), ['안방은 정리되어 있어', '안방 어때']),
+    ((), ['빨간컵 어디 있어', '컵 어디 있어', '강아지 어디인지 봤어', '가방 있어',
+          '로봇 청소기 어디 있어', '옆바음 있어', '내 휴대폰 봤어']),
+])
+def test_understands_questions(conversation, names, texts):
+    for text in texts:
+        assert conversation.hear(f'로보사 {text}', now=0.0) \
+            == Look(text, names), text
+
+
+def test_orders_are_not_questions(conversation):
+    for text in ['소파로 가 있어', '소파에 누가 있는지 보고 와', '소파로 가 줄 수 있어']:
+        assert conversation.hear(f'로보사 {text}', now=0.0) == Go(('소파',))
+    for text in ['너 지금 어디 있어', '너 좀 어디 있어', '어디 있어']:
+        assert conversation.hear(f'로보사 {text}', now=0.0) == Where()
+    for text in ['거실 멈춰 있어', '정지']:
+        assert conversation.hear(f'로보사 {text}', now=0.0) == Stop()
+
+
+def test_hears_stop_while_the_robot_talks(conversation):
+    answer = '10분 전 부엌 사진이에요. 네, 부엌에 불이 켜져 있어요.'
+    mixed = '10분 전 부엌 사진이에요 네 부엌에 멈춰 불이 켜져 있어요'
+    conversation.robot_speaks(answer, now=10.0)
+    assert conversation.hear(answer, now=14.0) is None
+    assert conversation.hear(mixed, now=14.0) == Stop(called=False)
+    assert conversation.hear(mixed, now=60.0) is None
+
+
 @pytest.mark.parametrize('text', [
-    '부엌으로 가', '순찰해 줘', '오늘 저녁에 뭐 먹을까', '요즘 로봇 청소기가 많이 좋아졌더라',
+    '부엌으로 가', '순찰해 줘', '부엌에 불켜져 있어', '빨간컵 어디 있어', '오늘 저녁에 뭐 먹을까', '요즘 로봇 청소기가 많이 좋아졌더라',
     '차가 갑자기 멈춰 서서 깜짝 놀랐어', '지금은 안 돼', '너 지금 어디야', '나는 강아지 로봇 사고 싶어', ''])
 def test_ignores_talk_between_people(conversation, text):
     assert conversation.hear(text, now=0.0) is None
