@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import re
+from unicodedata import normalize
 
 
 @dataclass(frozen=True)
@@ -25,8 +26,11 @@ def latest_photos(folder, places=None):
     places, all places that were ever photographed are returned.
     """
     newest = {}
-    for file in sorted(Path(folder).glob('*/[0-9]*_*.[jp][pn]g')):
-        place = file.stem.split('_', 1)[1]
+    for file in sorted(Path(folder).glob('*/[0-9]*_*.*')):
+        if file.suffix.lower() not in ('.jpg', '.jpeg', '.png'):
+            continue
+        # A Mac may take Korean letters apart in the names of files.
+        place = normalize('NFC', file.stem).split('_', 1)[1]
         photo = Photo(place, file, file.stat().st_mtime)
         if place not in newest or photo.time >= newest[place].time:
             newest[place] = photo

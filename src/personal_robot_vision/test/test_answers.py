@@ -1,4 +1,5 @@
 import os
+from unicodedata import normalize
 
 from personal_robot_vision.answers import (
     about_here, about_one_photo, answer, CHECK_YOURSELF, ending, NO_PHOTOS,
@@ -46,6 +47,17 @@ def test_finds_the_newest_photo_of_each_place(patrols):
     assert {photo.place for photo in latest_photos(patrols)} \
         == {'소파', '부엌_창가', '옆방'}
     assert latest_photos(patrols / 'nothing') == []
+
+
+@pytest.mark.parametrize('name', [
+    normalize('NFD', '1_부엌.jpg'), '1_부엌.JPG', '1_부엌.jpeg', '1_부엌.PNG'])
+def test_finds_photos_that_were_named_on_a_mac(tmp_path, name):
+    (tmp_path / 'test').mkdir()
+    (tmp_path / 'test' / name).write_text('a kitchen')
+    (tmp_path / 'test' / '2_옆방.heic').write_text('cannot be read')
+    assert [photo.place for photo in latest_photos(tmp_path)] == ['부엌']
+    assert [photo.place for photo in latest_photos(tmp_path, ['부엌'])] \
+        == ['부엌']
 
 
 @pytest.mark.parametrize('minutes, words', [

@@ -72,6 +72,9 @@ class Eyes:
                  '--host', '127.0.0.1', '--port', str(port),
                  '--api-key', self.key, '--offline', '--no-webui',
                  '--no-slots', '--parallel', '1', '--ctx-size', '2048',
+                 # A photo of 640x480 needs 300. Larger ones from a phone are
+                 # made smaller, because they must fit into the context.
+                 '--image-max-tokens', '1024',
                  # MiB. Remembers photos, so more questions are answered faster.
                  '--cache-ram', '512'],
                 stdin=subprocess.DEVNULL, stdout=log, stderr=log,
@@ -107,7 +110,7 @@ class Eyes:
 
     def ask(self, file, request, longest=LONGEST):
         """Ask one thing about one photo."""
-        kind = 'png' if Path(file).suffix == '.png' else 'jpeg'
+        kind = 'png' if Path(file).suffix.lower() == '.png' else 'jpeg'
         try:
             photo = base64.b64encode(Path(file).read_bytes()).decode()
         except OSError as error:
